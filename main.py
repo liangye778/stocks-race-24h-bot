@@ -146,6 +146,10 @@ def on_batch(state, batch):
         return orders
 
     cash_left = state.cash
+    # Never open more positions than the harness allows, whatever the
+    # universe size: the cap (10 here) binds before the symbol list does
+    # if a future window ever carried more symbols.
+    max_positions = state.hello["caps"]["max_open_positions"]
     for symbol in SYMBOLS:
         hist = closes[symbol]
         price = hist[i]
@@ -154,6 +158,9 @@ def on_batch(state, batch):
         held = symbol in state.positions
         if not held:
             if i >= LAST_ENTRY_SEQ or i < TREND_LB:
+                continue
+            if len(state.positions) + sum(
+                    1 for o in orders if o["side"] == "buy") >= max_positions:
                 continue
             dip = _bps(price, hist[i - DIP_LB]) if i >= DIP_LB else None
             trend = _bps(price, hist[i - TREND_LB])
